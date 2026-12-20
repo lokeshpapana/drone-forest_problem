@@ -10,7 +10,9 @@ Controls:
   ESC                 : Quit
 """
 
-import sys, math, random, heapq
+import sys, math, random
+
+from pathfinding import a_star
 
 try:
     import pygame
@@ -169,37 +171,6 @@ class Drone:
             self.pos.x = max(0,min(self.pos.x,WORLD_W))
             self.pos.y = max(0,min(self.pos.y,WORLD_H))
 
-# ----------------- A* Pathfinding w/ Obstacles ------------------
-
-def a_star(start, goal, edges, obstacles):
-    if start not in edges or goal not in edges:
-        return []
-    frontier = [(0, start)]
-    came_from = {start: None}
-    cost_so_far = {start: 0}
-    while frontier:
-        _, current = heapq.heappop(frontier)
-        if current == goal: break
-        for next_node in edges[current]:
-            edge_key = tuple(sorted([current, next_node]))
-            if edge_key in obstacles: continue
-            new_cost = cost_so_far[current] + math.hypot(next_node[0] - current[0], next_node[1] - current[1])
-            if next_node not in cost_so_far or new_cost < cost_so_far[next_node]:
-                cost_so_far[next_node] = new_cost
-                priority = new_cost + math.hypot(goal[0] - next_node[0], goal[1] - next_node[1])
-                heapq.heappush(frontier, (priority, next_node))
-                came_from[next_node] = current
-    if goal not in came_from:
-        return []
-    path = []
-    node = goal
-    while node is not None:
-        path.append(Vector2(node))
-        if node == start: break
-        node = came_from.get(node)
-    path.reverse()
-    return path
-
 # -------------------------- Person Agent --------------------------
 
 class Person:
@@ -231,7 +202,7 @@ class Person:
         exit_node = min(self.world['nodes'], key=lambda n: (Vector2(n) - EXIT_POS).length())
         path = a_star(nearest, exit_node, self.world['edges'], self.world['obstacles'])
         if path:
-            self.path = [self.pos] + path + [EXIT_POS]
+            self.path = [self.pos] + [Vector2(node) for node in path] + [EXIT_POS]
         else:
             self.selected = False
             self.color = (255, 40, 40)
